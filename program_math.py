@@ -77,6 +77,11 @@ class ProgramMath:
         self.render_enabled = render
         self.delay = max(0.0, delay)
         self.output = output
+        self.stack = []
+        self.variables = {}
+        self.arrays = {}
+        self.functions = {}
+        self.loop_break = False
 
     @staticmethod
     def _display_number(number: float) -> int | float:
@@ -128,110 +133,117 @@ class ProgramMath:
     def _pixel_is_on(self) -> bool:
         return self.pixels[int(self.value) % PIXEL_COUNT]
 
-    def _execute_command(self, command: str) -> None:
-        if command in ("p=", "=p"):
-            self.output(str(self._display_number(self.value)))
-        elif command == "+":
-            self.value += 1
-        elif command == "-":
-            self.value -= 1
-        elif command in ("÷", "/"):
-            self.value /= 2
-        elif command == "*":
-            self.value *= 2
-        elif command == "%":
-            self.value %= 2
-        elif command in ("√", "v"):
-            # Real-valued accumulator: a negative square root safely becomes 0.
-            self.value = math.sqrt(self.value) if self.value >= 0 else 0
-        elif command == "=":
-            self._toggle_pixel()
-        elif command == "r":
-            self._reset_pixel()
-        elif command == "R":
-            self._reset_board()
-        elif command == "n":
-            self.value = 0 if self.value != 0 else 1
-        elif command == "a":
-            self.value = 1 if self.value != 0 and self._pixel_is_on() else 0
-        elif command == "o":
-            self.value = 1 if self.value != 0 or self._pixel_is_on() else 0
-        # The tokenizer only emits recognized single-character commands.
+    def _execute_command(self, command):
+        if isinstance(command, tuple):
+            op, *args = command
+            if op == "var": self.variables[args[0]] = args[1]
+            elif op == "get": self.value = self.variables.get(args[0], 0)
+            elif op == "array": self.arrays[args[0]] = args[1][:]
+            elif op == "push": self.arrays.setdefault(args[0], []).append(args[1])
+            elif op == "at":
+                arr = self.arrays.get(args[0], [])
+                self.value = arr[int(args[1]) % len(arr)] if arr else 0
+            elif op == "fn": self.functions[args[0]] = args[1]
+            elif op == "call":
+                if args[0] not in self.functions: raise ValueError("Unknown function: " + args[0])
+                self._execute_tokens(self.functions[args[0]])
+            elif op == "rand": self.value = __import__("random").randint(0, max(0, int(args[0])))
+            elif op == "input":
+                try: self.value = float(input(args[0] + ": "))
+                except ValueError: self.value = 0
+            elif op == "cmp": self.value = int(self.value < args[1]) if args[0] == "<" else int(self.value > args[1])
+            return
+        if command in ("p=", "=p"): self.output(str(self._display_number(self.value)))
+        elif command == "+": self.value += 1
+        elif command == "-": self.value -= 1
+        elif command in ("÷", "/"): self.value /= 2
+        elif command == "*": self.value *= 2
+        elif command == "%": self.value %= 2
+        elif command in ("√", "v"): self.value = math.sqrt(self.value) if self.value >= 0 else 0
+        elif command == "^": self.value **= 2
+        elif command == "c": self.value = 0
+        elif command == "d": self.stack.append(self.value)
+        elif command == "s" and self.stack: self.value, self.stack[-1] = self.stack[-1], self.value
+        elif command == "=": self._toggle_pixel()
+        elif command == "r": self._reset_pixel()
+        elif command == "R": self._reset_board()
+        elif command == "f": self.pixels = [True] * 64
+        elif command == "I": self.pixels = [not p for p in self.pixels]
+        elif command == "H": self.pixels = [self.pixels[row*8+(col+1)%8] for row in range(8) for col in range(8)]
+        elif command == "M": self.pixels = [self.pixels[row*8+7-col] for row in range(8) for col in range(8)]
+        elif command == "T": self.pixels = [self.pixels[(7-col)*8+row] for row in range(8) for col in range(8)]
+        elif command == "m":
+            old = self.pixels[:]; self.pixels = [False]*64
+            for i, on in enumerate(old):
+                if on: self.pixels[(i+int(self.value))%64] = True
+        elif command == "n": self.value = 0 if self.value != 0 else 1
+        elif command == "a": self.value = 1 if self.value != 0 and self._pixel_is_on() else 0
+        elif command == "o": self.value = 1 if self.value != 0 or self._pixel_is_on() else 0
 
     @staticmethod
     def tokenize(source: str) -> list:
-        """Parse commands, conditional branches, and nested loop blocks."""
-        conditional = re.compile(
-            r'(gite|gife)\s*;\s*"((?:\\.|[^"\\])*)"\s*;\s*"((?:\\.|[^"\\])*)"',
-            re.DOTALL,
-        )
-        def parse(position: int, in_block: bool = False) -> tuple[list, int]:
-            commands: list = []
-            while position < len(source):
-                if source[position].isspace():
-                    position += 1
-                    continue
-                if source[position] == "}":
-                    if not in_block:
-                        raise ValueError("Unexpected closing brace.")
-                    return commands, position + 1
-                loop = re.match(r"(l(\d+)|L)\s*\{", source[position:])
-                if loop:
-                    count = int(loop.group(2)) if loop.group(2) else None
-                    body, position = parse(position + loop.end(), True)
-                    commands.append(("loop", count, body))
-                    continue
-                if source[position] == "{":
-                    raise ValueError('A loop block must start with l[number] or L, e.g. l3 { + }')
-                match = conditional.match(source, position)
-                if match:
-                    commands.append((match.group(1), match.group(2), match.group(3)))
-                    position = match.end()
-                    continue
-                pair = source[position:position + 2]
-                if pair in ("p=", "=p"):
-                    commands.append(pair)
-                    position += 2
-                    continue
-                if source.startswith("gite", position) or source.startswith("gife", position):
-                    raise ValueError('Conditional syntax: gite/gife ; "left code" ; "right code"')
-                char = source[position]
-                if char in "+-÷/*%√v≠!=rRnao":
-                    commands.append(char)
-                position += 1
-            if in_block:
-                raise ValueError("Unclosed loop block: missing '}'.")
-            return commands, position
-        return parse(0)[0]
+        """Tokenize simple commands, structured statements and nested blocks."""
+        source = re.sub(r"#[^\n]*", "", source)
+        pattern = r'var\s+\w+\s*=\s*-?\d+(?:\.\d+)?|array\s+\w+\s*=\s*\[[^]]*\]|push\s+\w+\s+-?\d+(?:\.\d+)?|at\s+\w+\s+-?\d+(?:\.\d+)?|(?:get|call|input)\s+\w+|rand\s+\d+|fn\s+\w+\s*\{|l\d*\s*\{|L\s*\{|[<>]\s*-?\d+(?:\.\d+)?|gite\s*;\s*"[^"]*"\s*;\s*"[^"]*"|p=|=p|[{}]|.'
+        raw = re.findall(pattern, source, re.S)
+        tokens=[]; i=0
+        while i < len(raw):
+            t=raw[i]; i+=1
+            if t.isspace(): continue
+            if t.startswith("var "):
+                m=re.match(r"var\s+(\w+)\s*=\s*(-?[\d.]+)",t); tokens.append(("var",m[1],float(m[2]))); continue
+            if t.startswith("array "):
+                m=re.match(r"array\s+(\w+)\s*=\s*\[([^]]*)\]",t); tokens.append(("array",m[1],[float(x) for x in m[2].split(",") if x.strip()])); continue
+            m=re.match(r"(get|call|input)\s+(\w+)",t)
+            if m: tokens.append((m[1],m[2])); continue
+            m=re.match(r"(push|at)\s+(\w+)\s+(-?[\d.]+)",t)
+            if m: tokens.append((m[1],m[2],float(m[3]))); continue
+            if t.startswith("rand "): tokens.append(("rand",float(t.split()[1]))); continue
+            if t.startswith("fn "):
+                name=t.split()[1]; body,i=ProgramMath._read_block(raw,i); tokens.append(("fn",name,body)); continue
+            if t.startswith("l") or t.startswith("L"):
+                count=None if t.startswith("L") else int(re.search(r"\d+",t)[0])
+                body,i=ProgramMath._read_block(raw,i); tokens.append(("loop",count,body)); continue
+            if t.startswith("gite"):
+                m=re.match(r'gite\s*;\s*"([^"]*)"\s*;\s*"([^"]*)"',t); tokens.append(("gite",m[1],m[2])); continue
+            if t.startswith("<") or t.startswith(">"): tokens.append(("cmp",t[0],float(t[1:]))); continue
+            if t in ("}", "{"): raise ValueError("Unexpected brace.")
+            if t in ("p=","=p") or t in "+-÷/*%√v≠!=rRnaocdsmfIHMT^b": tokens.append(t)
+        return tokens
 
-    def _execute_tokens(self, commands: list) -> None:
-        i = 0
+    @staticmethod
+    def _read_block(raw, i):
+        body=[]
+        while i < len(raw):
+            t=raw[i]; i+=1
+            if t=="}": return body,i
+            if t.isspace(): continue
+            if t.startswith("l") or t.startswith("L"):
+                count=None if t.startswith("L") else int(re.search(r"\d+",t)[0])
+                nested,i=ProgramMath._read_block(raw,i); body.append(("loop",count,nested))
+            else: body.extend(ProgramMath.tokenize(t))
+        raise ValueError("Unclosed block: missing '}'.")
+
+    def _execute_tokens(self, commands):
+        i=0
         while i < len(commands):
-            command = commands[i]
-            i += 1
-            if isinstance(command, tuple):
-                if command[0] == "loop":
-                    _, count, body = command
-                    if count is None:
-                        while True:
-                            self._execute_tokens(body)
-                    else:
-                        for _ in range(count):
-                            self._execute_tokens(body)
-                    continue
-                kind, when_true, when_false = command
-                pixel_on = self._pixel_is_on()
-                take_left = pixel_on if kind == "gite" else not pixel_on
-                self.execute(when_true if take_left else when_false)
+            cmd=commands[i]; i+=1
+            if cmd == "b": self.loop_break=True; return
+            if isinstance(cmd,tuple):
+                if cmd[0]=="loop":
+                    _,count,body=cmd; n=0
+                    while (count is None or n<count) and not self.loop_break:
+                        self._execute_tokens(body); n+=1
+                    self.loop_break=False
+                elif cmd[0]=="gite":
+                    self.execute(cmd[1] if self._pixel_is_on() else cmd[2])
+                else: self._execute_command(cmd)
                 continue
-            if command in ("≠", "!"):
-                if self.value != 0 and i < len(commands):
-                    i += 1
-                continue
-            self._execute_command(command)
+            if cmd in ("≠","!"):
+                if self.value != 0 and i < len(commands): i+=1
+            else: self._execute_command(cmd)
 
     def execute(self, source: str) -> None:
-        """Execute source against the current state (state persists between calls)."""
         self._execute_tokens(self.tokenize(source))
 
 
