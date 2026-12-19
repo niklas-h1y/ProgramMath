@@ -58,7 +58,7 @@ PRESETS: dict[str, str] = {
     "conditional_test": '+ + + = gite ; "p=+" ; "p=-" gife ; "p=+" ; "p=-" p=',
     "logic_demo": '+ + + = a p= n p= = o p= n p=',
     "pixel_condition_demo": '+ + + = gite ; "p=++" ; "p=--" gife ; "p=+" ; "p=-" p=',
-    "conways_game_of_life": "L { G }",
+    "conways_game_of_life": _pixel_program([1, 10, 16, 17, 18]) + " L { G }",
     "bouncing_ball": "L { B }",
     "maze_generator": "Z",
 }
@@ -217,7 +217,7 @@ class ProgramMath:
             t=raw[i]; i+=1
             if t.isspace(): continue
             if t.startswith("var ") or t.startswith("set "):
-                m=re.match(r"var\s+(\w+)\s*=\s*(-?[\d.]+)",t); tokens.append(("var",m[1],float(m[2]))); continue
+                m=re.match(r"(?:var|set)\s+(\w+)\s*=\s*(-?[\d.]+)",t); tokens.append(("var",m[1],float(m[2]))); continue
             if t.startswith("array "):
                 m=re.match(r"array\s+(\w+)\s*=\s*\[([^]]*)\]",t); tokens.append(("array",m[1],[float(x) for x in m[2].split(",") if x.strip()])); continue
             m=re.match(r"(get|call|input)\s+(\w+)",t)
