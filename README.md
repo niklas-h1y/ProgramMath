@@ -87,10 +87,13 @@ the startup menu.
 | `conditional_test` | Pixel-conditioned branches using `gite` and `gife`. |
 | `logic_demo` | Boolean NOT, AND, and OR with the current pixel. |
 | `pixel_condition_demo` | Both conditional branch commands and quoted source. |
+| `conways_game_of_life` | A classic five-cell glider starting pattern on the 8×8 grid. |
 
 Preset source is stored in the `PRESETS` dictionary in `program_math.py`.
 The drawing presets are ordinary ProgramMath programs generated as sequences
-of increments and pixel toggles.
+of increments and pixel toggles. `conways_game_of_life` draws the initial state
+of a Conway's Game of Life glider; it is a starting pattern, not an automatic
+multi-generation simulation.
 
 ## Interactive REPL
 
