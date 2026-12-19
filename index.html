@@ -74,7 +74,7 @@ main{width:min(1120px,94vw);margin:42px auto 70px}.top{display:flex;align-items:
 "use strict";
 const W=8, N=64;
 const pixels=Array(N).fill(false);
-let value=0, instructions=[], cursor=0, running=false, delayTimer=null;
+let value=0, instructions=[], cursor=0, running=false, delayTimer=null, stack=[], variables={}, arrays={}, functions={}, loopBreak=false, ball=[0,0,1,1];
 const $=id=>document.getElementById(id);
 function pixelProgram(indices){
  let position=0;return [...new Set(indices)].sort((a,b)=>a-b).map(index=>{const code="+".repeat(index-position)+"=";position=index;return code;}).join(" ");
@@ -87,7 +87,7 @@ const presets={
  conditional_test:'+ + + = gite ; "p=+" ; "p=-" gife ; "p=+" ; "p=-" p=',
  logic_demo:'+ + + = a p= n p= = o p= n p=',
  pixel_condition_demo:'+ + + = gite ; "p=++" ; "p=--" gife ; "p=+" ; "p=-" p=',
- conways_game_of_life:pixelProgram([1,10,16,17,18])
+ conways_game_of_life:"L { G }", bouncing_ball:"L { B }", maze_generator:"Z"
 };
 
 function tokenize(src){
@@ -106,7 +106,7 @@ function tokenize(src){
    const pair=src.slice(i,i+2);
    if(pair==="p="||pair==="=p"){tokens.push(pair);i+=2;continue;}
    if(src.startsWith("gite",i)||src.startsWith("gife",i))throw new Error('Use: gite/gife ; "left code" ; "right code"');
-   const c=src[i++];if("+-÷/*%√v≠!=rRnao".includes(c))tokens.push(c);
+   const c=src[i++];if("+-÷/*%√v≠!=rRnaocdsmfIHMT^bGBZ".includes(c))tokens.push(c);
   }
   if(inBlock)throw new Error("Unclosed loop block: missing '}'.");
   return tokens;
@@ -143,6 +143,20 @@ async function executeToken(cmd){
  else if(cmd==="n")value=value!==0?0:1;
  else if(cmd==="a")value=value!==0&&pixelIsOn()?1:0;
  else if(cmd==="o")value=value!==0||pixelIsOn()?1:0;
+ else if(cmd==="^")value=value**2;
+ else if(cmd==="c")value=0;
+ else if(cmd==="d")stack.push(value);
+ else if(cmd==="s"&&stack.length){const v=stack.pop();stack.push(value);value=v;}
+ else if(cmd==="f")pixels.fill(true);
+ else if(cmd==="I")pixels.forEach((v,i)=>pixels[i]=!v);
+ else if(cmd==="H"){const p=pixels.slice();for(let y=0;y<8;y++)for(let x=0;x<8;x++)pixels[y*8+x]=p[y*8+(x+1)%8];}
+ else if(cmd==="M"){const p=pixels.slice();for(let y=0;y<8;y++)for(let x=0;x<8;x++)pixels[y*8+x]=p[y*8+7-x];}
+ else if(cmd==="T"){const p=pixels.slice();for(let y=0;y<8;y++)for(let x=0;x<8;x++)pixels[y*8+x]=p[(7-x)*8+y];}
+ else if(cmd==="m"){const p=pixels.slice();pixels.fill(false);p.forEach((on,i)=>{if(on)pixels[(i+Math.trunc(value)+64)%64]=true;});}
+ else if(cmd==="G"){const p=pixels.slice();for(let y=0;y<8;y++)for(let x=0;x<8;x++){let n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)n+=p[((y+dy+8)%8)*8+(x+dx+8)%8]?1:0;pixels[y*8+x]=n===3||(p[y*8+x]&&n===2);}}
+ else if(cmd==="B"){const [x,y,dx0,dy0]=ball;pixels.fill(false);pixels[y*8+x]=true;const dx=x+dx0<0||x+dx0>7?-dx0:dx0,dy=y+dy0<0||y+dy0>7?-dy0:dy0;ball=[x+dx,y+dy,dx,dy];}
+ else if(cmd==="Z"){pixels.fill(false);for(let y=1;y<7;y+=2)for(let x=1;x<7;x+=2){pixels[y*8+x]=true;pixels[(y+Math.floor(Math.random()*2))*8+(x+Math.floor(Math.random()*2))]=true;}}
+ else if(cmd==="b")loopBreak=true;
  draw();
 }
 async function executeTokens(tokens){
@@ -168,7 +182,7 @@ function loadPreset(){const name=$("preset").value;if(!name)return;$("code").val
 Object.keys(presets).forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;$("preset").append(o);});
 $("loadPreset").addEventListener("click",loadPreset);
 $("run").addEventListener("click",()=>{if(cursor>=instructions.length)prepare();runAll();});
-$("step").addEventListener("click",()=>{if(cursor>=instructions.length)prepare();executeOne().then(done=>{if(!done)logLine("No more instructions.");});});
+$("step").addEventListener("click",()=>{if(cursor>=instructions.length)prepare();running=true;executeOne().then(done=>{if(!done)logLine("No more instructions.");});});
 $("reset").addEventListener("click",()=>{running=false;reset();});
 $("stop").addEventListener("click",()=>{running=false;logLine("Execution stopped.");});
 $("clearLog").addEventListener("click",()=>$("log").replaceChildren());
