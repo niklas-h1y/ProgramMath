@@ -230,7 +230,7 @@ class ProgramMath:
                 count=None if t.startswith("L") else int(re.search(r"\d+",t)[0])
                 body,i=ProgramMath._read_block(raw,i); tokens.append(("loop",count,body)); continue
             if t.startswith("gite") or t.startswith("gife"):
-                m=re.match(r'gite\s*;\s*"([^"]*)"\s*;\s*"([^"]*)"',t); tokens.append(("gite",m[1],m[2])); continue
+                m=re.match(r'(gite|gife)\s*;\s*"([^"]*)"\s*;\s*"([^"]*)"',t); tokens.append((m[1],m[2],m[3])); continue
             if t.startswith("<") or t.startswith(">"): tokens.append(("cmp",t[0],float(t[1:]))); continue
             if t in ("}", "{"): raise ValueError("Unexpected brace.")
             if t in ("p=","=p") or t in "+-÷/*%√v≠!=rRnaocdsmfIHMT^bGBZ": tokens.append(t)
@@ -260,8 +260,9 @@ class ProgramMath:
                     while (count is None or n<count) and not self.loop_break:
                         self._execute_tokens(body); n+=1
                     self.loop_break=False
-                elif cmd[0]=="gite":
-                    self.execute(cmd[1] if self._pixel_is_on() else cmd[2])
+                elif cmd[0] in ("gite","gife"):
+                    on=self._pixel_is_on(); left=on if cmd[0]=="gite" else not on
+                    self.execute(cmd[1] if left else cmd[2])
                 else: self._execute_command(cmd)
                 continue
             if cmd in ("≠","!"):
