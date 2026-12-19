@@ -229,11 +229,11 @@ class ProgramMath:
             if t.startswith("l") or t.startswith("L"):
                 count=None if t.startswith("L") else int(re.search(r"\d+",t)[0])
                 body,i=ProgramMath._read_block(raw,i); tokens.append(("loop",count,body)); continue
-            if t.startswith("gite"):
+            if t.startswith("gite") or t.startswith("gife"):
                 m=re.match(r'gite\s*;\s*"([^"]*)"\s*;\s*"([^"]*)"',t); tokens.append(("gite",m[1],m[2])); continue
             if t.startswith("<") or t.startswith(">"): tokens.append(("cmp",t[0],float(t[1:]))); continue
             if t in ("}", "{"): raise ValueError("Unexpected brace.")
-            if t in ("p=","=p") or t in "+-÷/*%√v≠!=rRnaocdsmfIHMT^b": tokens.append(t)
+            if t in ("p=","=p") or t in "+-÷/*%√v≠!=rRnaocdsmfIHMT^bGBZ": tokens.append(t)
         return tokens
 
     @staticmethod
