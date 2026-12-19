@@ -158,6 +158,7 @@ class ProgramMath:
                 except ValueError: self.value = 0
                 self.variables[args[0]] = self.value
             elif op == "cmp": self.value = int(self.value < args[1]) if args[0] == "<" else int(self.value > args[1])
+            elif op == "pow": self.value **= args[0]
             return
         if command in ("p=", "=p"): self.output(str(self._display_number(self.value)))
         elif command == "+": self.value += 1
@@ -219,7 +220,7 @@ class ProgramMath:
     @staticmethod
     def tokenize(source: str) -> list:
         """Tokenize simple commands, structured statements and nested blocks."""
-        pattern = r'(?:var|set)\s+\w+\s*=\s*-?\d+(?:\.\d+)?|array\s+\w+\s*=\s*\[[^]]*\]|push\s+\w+\s+-?\d+(?:\.\d+)?|at\s+\w+\s+-?\d+(?:\.\d+)?|(?:get|call|input)\s+\w+|rand\s+\d+|fn\s+\w+\s*\{|l\d*\s*\{|L\s*\{|[<>]\s*-?\d+(?:\.\d+)?|gi(?:te|fe)\s*;\s*"[^"]*"\s*;\s*"[^"]*"|p=|=p|[{}]|.'
+        pattern = r'(?:var|set)\s+\w+\s*=\s*-?\d+(?:\.\d+)?|array\s+\w+\s*=\s*\[[^]]*\]|push\s+\w+\s+-?\d+(?:\.\d+)?|at\s+\w+\s+-?\d+(?:\.\d+)?|(?:get|call|input)\s+\w+|rand\s+\d+|fn\s+\w+\s*\{|l\d*\s*\{|L\s*\{|[<>]\s*-?\d+(?:\.\d+)?|\^\s*-?\d+(?:\.\d+)?|gi(?:te|fe)\s*;\s*"[^"]*"\s*;\s*"[^"]*"|p=|=p|[{}]|.'
         source = re.sub(r"#[^\n]*", "", source)
         raw = re.findall(pattern, source, re.S)
         tokens=[]; i=0
@@ -243,6 +244,7 @@ class ProgramMath:
             if t.startswith("gite") or t.startswith("gife"):
                 m=re.match(r'(gite|gife)\s*;\s*"([^"]*)"\s*;\s*"([^"]*)"',t); tokens.append((m[1],m[2],m[3])); continue
             if t.startswith("<") or t.startswith(">"): tokens.append(("cmp",t[0],float(t[1:]))); continue
+            if t.startswith("^"): tokens.append(("pow",float(t[1:]))); continue
             if t in ("}", "{"): raise ValueError("Unexpected brace.")
             if t in ("p=","=p") or t in "+-÷/*%√v≠!=rRnaocdsmfIHMT^bGBZ": tokens.append(t)
         return tokens
