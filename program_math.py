@@ -58,6 +58,7 @@ PRESETS: dict[str, str] = {
     "conditional_test": '+ + + = gite ; "p=+" ; "p=-" gife ; "p=+" ; "p=-" p=',
     "logic_demo": '+ + + = a p= n p= = o p= n p=',
     "pixel_condition_demo": '+ + + = gite ; "p=++" ; "p=--" gife ; "p=+" ; "p=-" p=',
+    "conways_game_of_life": _pixel_program([1, 10, 16, 17, 18]),  # Glider seed
 }
 
 
