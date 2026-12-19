@@ -83,7 +83,7 @@ const presets={
  checkerboard:pixelProgram(Array.from({length:64},(_,i)=>i).filter(i=>(Math.floor(i/8)+i%8)%2===0)),
  heart:pixelProgram([3,4,10,11,12,13,17,18,19,20,21,22,25,26,27,28,29,30,34,35,36,37,38,43,44,51]),
  conditional_test:'+ + + = gite ; "p=+" ; "p=-" gife ; "p=+" ; "p=-" p=',
- logic_demo:'+ + + = a p= n p= o p=',
+ logic_demo:'+ + + = a p= n p= = o p= n p=',
  pixel_condition_demo:'+ + + = gite ; "p=++" ; "p=--" gife ; "p=+" ; "p=-" p='
 };
 
@@ -121,7 +121,6 @@ function executeToken(cmd){
  else if(cmd==="*")value*=2;
  else if(cmd==="%")value%=2;
  else if(cmd==="√"||cmd==="v")value=value>=0?Math.sqrt(value):0;
- else if(cmd==="≠"||cmd==="!"){if(value!==0&&cursor<instructions.length)cursor++;}
  else if(cmd==="="){const i=((Math.trunc(value)%N)+N)%N;pixels[i]=!pixels[i];}
  else if(cmd==="r"){pixels[((Math.trunc(value)%N)+N)%N]=false;}
  else if(cmd==="R"){pixels.fill(false);}
@@ -130,10 +129,18 @@ function executeToken(cmd){
  else if(cmd==="o"){value=value!==0||pixelIsOn()?1:0;}
  draw();
 }
-function executeTokens(tokens){for(const token of tokens)executeToken(token);}
+function executeTokens(tokens){
+ for(let i=0;i<tokens.length;i++){
+  const token=tokens[i];
+  if(token==="≠"||token==="!") {if(value!==0&&i+1<tokens.length)i++;continue;}
+  executeToken(token);
+ }
+}
 function executeOne(){
  if(cursor>=instructions.length)return false;
- const cmd=instructions[cursor++];executeToken(cmd);return true;
+ const cmd=instructions[cursor++];
+ if(cmd==="≠"||cmd==="!"){if(value!==0&&cursor<instructions.length)cursor++;draw();return true;}
+ executeToken(cmd);return true;
 }
 async function runAll(){
  if(running)return;running=true;
