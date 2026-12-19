@@ -213,10 +213,12 @@ class ProgramMath:
             self.pixels[1*8]=False; self.pixels[6*8+7]=False
             if self.render_enabled: self.render()
 
+        if self.render_enabled and command in ("f", "I", "H", "M", "T", "m"):
+            self.render()
+
     @staticmethod
     def tokenize(source: str) -> list:
         """Tokenize simple commands, structured statements and nested blocks."""
-        source = re.sub(r"#[^\n]*", "", source)
         pattern = r'(?:var|set)\s+\w+\s*=\s*-?\d+(?:\.\d+)?|array\s+\w+\s*=\s*\[[^]]*\]|push\s+\w+\s+-?\d+(?:\.\d+)?|at\s+\w+\s+-?\d+(?:\.\d+)?|(?:get|call|input)\s+\w+|rand\s+\d+|fn\s+\w+\s*\{|l\d*\s*\{|L\s*\{|[<>]\s*-?\d+(?:\.\d+)?|gi(?:te|fe)\s*;\s*"[^"]*"\s*;\s*"[^"]*"|p=|=p|[{}]|.'
         source = re.sub(r"#[^\n]*", "", source)
         raw = re.findall(pattern, source, re.S)
