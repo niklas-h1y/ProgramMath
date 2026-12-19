@@ -150,8 +150,9 @@ async function executeToken(cmd){
   else if(cmd.kind==="input"){const raw=prompt(cmd.name+"?");value=Number(raw)||0;variables[cmd.name]=value;}
   else if(cmd.kind==="cmp")value=cmd.operator==="<"?Number(value<cmd.number):Number(value>cmd.number);
   else if(cmd.kind==="loop"){
-   if(cmd.count===null){while(running){await executeTokens(cmd.body);await new Promise(resolve=>setTimeout(resolve,0));}}
-   else for(let n=0;n<cmd.count&&running;n++)await executeTokens(cmd.body);
+   if(cmd.count===null){while(running&&!loopBreak){await executeTokens(cmd.body);await new Promise(resolve=>setTimeout(resolve,0));}}
+   else for(let n=0;n<cmd.count&&running&&!loopBreak;n++)await executeTokens(cmd.body);
+   loopBreak=false;
   }else if(cmd.kind==="gite"||cmd.kind==="gife"){const on=pixelIsOn(),left=cmd.kind==="gite"?on:!on;await executeTokens(tokenize(left?cmd.left:cmd.right));}
   return;
  }
