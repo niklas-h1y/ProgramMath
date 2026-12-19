@@ -58,7 +58,9 @@ PRESETS: dict[str, str] = {
     "conditional_test": '+ + + = gite ; "p=+" ; "p=-" gife ; "p=+" ; "p=-" p=',
     "logic_demo": '+ + + = a p= n p= = o p= n p=',
     "pixel_condition_demo": '+ + + = gite ; "p=++" ; "p=--" gife ; "p=+" ; "p=-" p=',
-    "conways_game_of_life": _pixel_program([1, 10, 16, 17, 18]),  # Glider seed
+    "conways_game_of_life": "L { G }",
+    "bouncing_ball": "L { B }",
+    "maze_generator": "Z",
 }
 
 
@@ -82,6 +84,7 @@ class ProgramMath:
         self.arrays = {}
         self.functions = {}
         self.loop_break = False
+        self.ball = [0, 0, 1, 1]
 
     @staticmethod
     def _display_number(number: float) -> int | float:
@@ -151,6 +154,7 @@ class ProgramMath:
             elif op == "input":
                 try: self.value = float(input(args[0] + ": "))
                 except ValueError: self.value = 0
+                self.variables[args[0]] = self.value
             elif op == "cmp": self.value = int(self.value < args[1]) if args[0] == "<" else int(self.value > args[1])
             return
         if command in ("p=", "=p"): self.output(str(self._display_number(self.value)))
@@ -179,6 +183,27 @@ class ProgramMath:
         elif command == "n": self.value = 0 if self.value != 0 else 1
         elif command == "a": self.value = 1 if self.value != 0 and self._pixel_is_on() else 0
         elif command == "o": self.value = 1 if self.value != 0 or self._pixel_is_on() else 0
+        elif command == "G":
+            old=self.pixels[:]
+            for y in range(8):
+                for x in range(8):
+                    n=sum(old[((y+dy)%8)*8+(x+dx)%8] for dy in (-1,0,1) for dx in (-1,0,1) if dx or dy)
+                    self.pixels[y*8+x] = n==3 or (old[y*8+x] and n==2)
+        elif command == "B":
+            x,y,dx,dy=self.ball
+            self.pixels=[False]*64; self.pixels[y*8+x]=True
+            if x+dx<0 or x+dx>7: dx=-dx
+            if y+dy<0 or y+dy>7: dy=-dy
+            self.ball=[x+dx,y+dy,dx,dy]
+        elif command == "Z":
+            import random
+            self.pixels=[False]*64
+            for y in range(1,7,2):
+                for x in range(1,7,2): self.pixels[y*8+x]=True
+            for y in range(1,7,2):
+                for x in range(1,7,2):
+                    nx=min(7,x+random.choice([-1,1])); ny=min(7,y+random.choice([-1,1]))
+                    self.pixels[ny*8+nx]=True
 
     @staticmethod
     def tokenize(source: str) -> list:
