@@ -77,6 +77,8 @@ class ProgramMath:
     @staticmethod
     def _display_number(number: float) -> int | float:
         """Avoid displaying integral floats with a trailing .0."""
+        if isinstance(number, int):
+            return number
         if math.isfinite(number) and number.is_integer():
             return int(number)
         return number
