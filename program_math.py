@@ -84,6 +84,7 @@ class ProgramMath:
         self.arrays = {}
         self.functions = {}
         self.loop_break = False
+        self.loop_depth = 0
         self.ball = [0, 0, 1, 1]
 
     @staticmethod
@@ -111,7 +112,7 @@ class ProgramMath:
         self.value = 0
         self.pixels = [False] * PIXEL_COUNT
         self.stack.clear(); self.variables.clear(); self.arrays.clear(); self.functions.clear()
-        self.ball = [0, 0, 1, 1]; self.loop_break = False
+        self.ball = [0, 0, 1, 1]; self.loop_break = False; self.loop_depth = 0
         self.output("ProgramMath state reset.")
         if self.render_enabled:
             self.render()
@@ -266,13 +267,15 @@ class ProgramMath:
         i=0
         while i < len(commands) and not self.loop_break:
             cmd=commands[i]; i+=1
-            if cmd == "b": self.loop_break=True; return
+            if cmd == "b":
+                if self.loop_depth: self.loop_break=True
+                return
             if isinstance(cmd,tuple):
                 if cmd[0]=="loop":
-                    _,count,body=cmd; n=0
+                    _,count,body=cmd; n=0; self.loop_depth += 1
                     while (count is None or n<count) and not self.loop_break:
                         self._execute_tokens(body); n+=1
-                    self.loop_break=False
+                    self.loop_depth -= 1; self.loop_break=False
                 elif cmd[0] in ("gite","gife"):
                     on=self._pixel_is_on(); left=on if cmd[0]=="gite" else not on
                     self.execute(cmd[1] if left else cmd[2])
