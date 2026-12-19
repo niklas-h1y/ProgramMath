@@ -110,6 +110,8 @@ class ProgramMath:
     def reset(self) -> None:
         self.value = 0
         self.pixels = [False] * PIXEL_COUNT
+        self.stack.clear(); self.variables.clear(); self.arrays.clear(); self.functions.clear()
+        self.ball = [0, 0, 1, 1]; self.loop_break = False
         self.output("ProgramMath state reset.")
         if self.render_enabled:
             self.render()
