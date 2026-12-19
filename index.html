@@ -97,20 +97,20 @@ function tokenize(src){
   const tokens=[];
   while(i<src.length){
    if(/\s/.test(src[i])){i++;continue;}
-   if(src[i]==="#"){while(i<src.length&&src[i]!=="\\n")i++;continue;}
-   let m=src.slice(i).match(/^(var|set)\\s+(\\w+)\\s*=\\s*(-?\\d+(?:\\.\\d+)?)/);
+   if(src[i]==="#"){while(i<src.length&&src[i]!=="\n")i++;continue;}
+   let m=src.slice(i).match(/^(var|set)\s+(\w+)\s*=\s*(-?\d+(?:\.\d+)?)/);
    if(m){tokens.push({kind:"var",name:m[2],number:Number(m[3])});i+=m[0].length;continue;}
-   m=src.slice(i).match(/^array\\s+(\\w+)\\s*=\\s*\\[([^]]*)\\]/);
+   m=src.slice(i).match(/^array\s+(\w+)\s*=\s*\[([^]]*)\]/);
    if(m){tokens.push({kind:"array",name:m[1],values:m[2].split(",").filter(x=>x.trim()).map(Number)});i+=m[0].length;continue;}
-   m=src.slice(i).match(/^(push|at)\\s+(\\w+)\\s+(-?\\d+(?:\\.\\d+)?)/);
+   m=src.slice(i).match(/^(push|at)\s+(\w+)\s+(-?\d+(?:\.\d+)?)/);
    if(m){tokens.push({kind:m[1],name:m[2],number:Number(m[3])});i+=m[0].length;continue;}
-   m=src.slice(i).match(/^(get|call|input)\\s+(\\w+)/);
+   m=src.slice(i).match(/^(get|call|input)\s+(\w+)/);
    if(m){tokens.push({kind:m[1],name:m[2]});i+=m[0].length;continue;}
-   m=src.slice(i).match(/^rand\\s+(\\d+)/);
+   m=src.slice(i).match(/^rand\s+(\d+)/);
    if(m){tokens.push({kind:"rand",number:Number(m[1])});i+=m[0].length;continue;}
-   m=src.slice(i).match(/^fn\\s+(\\w+)\\s*\\{/);
+   m=src.slice(i).match(/^fn\s+(\w+)\s*\{/);
    if(m){i+=m[0].length;tokens.push({kind:"fn",name:m[1],body:parse(true)});continue;}
-   m=src.slice(i).match(/^[<>]\\s*-?\\d+(?:\\.\\d+)?/);
+   m=src.slice(i).match(/^[<>]\s*-?\d+(?:\.\d+)?/);
    if(m){tokens.push({kind:"cmp",operator:m[0][0],number:Number(m[0].slice(1))});i+=m[0].length;continue;}
    if(src[i]==="}"){if(!inBlock)throw new Error("Unexpected closing brace.");i++;return tokens;}
    const loop=src.slice(i).match(/^(l(\d+)|L)\s*\{/);
@@ -185,7 +185,7 @@ async function executeToken(cmd){
  draw();
 }
 async function executeTokens(tokens){
- for(let i=0;i<tokens.length&&running;i++){
+ for(let i=0;i<tokens.length&&running&&!loopBreak;i++){
   const token=tokens[i];
   if(token==="≠"||token==="!") {if(value!==0&&i+1<tokens.length)i++;continue;}
   await executeToken(token);
@@ -207,7 +207,7 @@ function loadPreset(){const name=$("preset").value;if(!name)return;$("code").val
 Object.keys(presets).forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;$("preset").append(o);});
 $("loadPreset").addEventListener("click",loadPreset);
 $("run").addEventListener("click",()=>{if(cursor>=instructions.length)prepare();runAll();});
-$("step").addEventListener("click",()=>{if(cursor>=instructions.length)prepare();running=true;executeOne().then(done=>{if(!done)logLine("No more instructions.");});});
+$("step").addEventListener("click",()=>{if(cursor>=instructions.length)prepare();running=true;executeOne().then(done=>{running=false;if(!done)logLine("No more instructions.");});});
 $("reset").addEventListener("click",()=>{running=false;reset();});
 $("stop").addEventListener("click",()=>{running=false;logLine("Execution stopped.");});
 $("clearLog").addEventListener("click",()=>$("log").replaceChildren());
