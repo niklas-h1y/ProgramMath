@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -54,7 +55,9 @@ PRESETS: dict[str, str] = {
         43, 44,
         51,
     ]),
-    "conditional_test": "+ ≠ + + p=",
+    "conditional_test": '+ + + = gite ; "p=+" ; "p=-" gife ; "p=+" ; "p=-" p=',
+    "logic_demo": '+ + + = a p= n p= o p=',
+    "pixel_condition_demo": '+ + + = gite ; "p=++" ; "p=--" gife ; "p=+" ; "p=-" p=',
 }
 
 
@@ -121,6 +124,9 @@ class ProgramMath:
         if self.render_enabled:
             self.render()
 
+    def _pixel_is_on(self) -> bool:
+        return self.pixels[int(self.value) % PIXEL_COUNT]
+
     def _execute_command(self, command: str) -> None:
         if command in ("p=", "=p"):
             self.output(str(self._display_number(self.value)))
@@ -143,38 +149,65 @@ class ProgramMath:
             self._reset_pixel()
         elif command == "R":
             self._reset_board()
-        # The tokenizer only emits recognized commands.
+        elif command == "n":
+            self.value = 0 if self.value != 0 else 1
+        elif command == "a":
+            self.value = 1 if self.value != 0 and self._pixel_is_on() else 0
+        elif command == "o":
+            self.value = 1 if self.value != 0 or self._pixel_is_on() else 0
+        # The tokenizer only emits recognized single-character commands.
 
     @staticmethod
-    def tokenize(source: str) -> list[str]:
-        """Recognize two-character print commands before the single '='."""
-        commands: list[str] = []
+    def tokenize(source: str) -> list[str | tuple[str, str, str]]:
+        """Tokenize commands and quoted gite/gife branches."""
+        commands: list[str | tuple[str, str, str]] = []
         i = 0
+        conditional = re.compile(
+            r'(gite|gife)\s*;\s*"((?:\\.|[^"\\])*)"\s*;\s*"((?:\\.|[^"\\])*)"',
+            re.DOTALL,
+        )
         while i < len(source):
+            if source[i].isspace():
+                i += 1
+                continue
+            match = conditional.match(source, i)
+            if match:
+                commands.append((match.group(1), match.group(2), match.group(3)))
+                i = match.end()
+                continue
             pair = source[i:i + 2]
             if pair in ("p=", "=p"):
                 commands.append(pair)
                 i += 2
                 continue
+            if source.startswith("gite", i) or source.startswith("gife", i):
+                raise ValueError('Conditional syntax: gite/gife ; "left code" ; "right code"')
             char = source[i]
-            if char in "+-÷/*%√v≠!=rR":
+            if char in "+-÷/*%√v≠!=rRnao":
                 commands.append(char)
-            # All whitespace and unknown characters are deliberately ignored.
             i += 1
         return commands
 
-    def execute(self, source: str) -> None:
-        """Execute source against the current state (state persists between calls)."""
-        commands = self.tokenize(source)
+    def _execute_tokens(self, commands: list[str | tuple[str, str, str]]) -> None:
         i = 0
         while i < len(commands):
             command = commands[i]
             i += 1
+            if isinstance(command, tuple):
+                kind, when_true, when_false = command
+                pixel_on = self._pixel_is_on()
+                take_left = pixel_on if kind == "gite" else not pixel_on
+                self.execute(when_true if take_left else when_false)
+                continue
             if command in ("≠", "!"):
                 if self.value != 0 and i < len(commands):
                     i += 1
                 continue
             self._execute_command(command)
+
+    def execute(self, source: str) -> None:
+        """Execute source against the current state (state persists between calls)."""
+        self._execute_tokens(self.tokenize(source))
 
 
 def run_preset(name: str, *, delay: float = 0.0) -> None:
