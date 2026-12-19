@@ -65,6 +65,10 @@ state persists between input lines until `:reset`.
 | `o` | Boolean OR: set `value` to 1 if `value` is nonzero or that pixel is ON; otherwise 0. |
 | `gite ; "left code" ; "right code"` | If the pixel at `int(value) % 64` is ON, execute the left quoted source; otherwise execute the right source. |
 | `gife ; "left code" ; "right code"` | If that pixel is OFF, execute the left quoted source; otherwise execute the right source. |
+| `l[number] { code }` | Execute the block a fixed number of times. Example: `l5 { + = }`. |
+| `L { code }` | Repeat the block forever. Stop with Ctrl+C in Python or the Stop button in the browser. |
+
+Loop blocks use braces and can be nested. The loop body is ordinary ProgramMath source; code after the closing brace continues after the loop. A zero-count loop does nothing. Infinite loops intentionally do not terminate unless interrupted.
 
 The two-character print commands are recognized before the single-character
 pixel toggle. For example, `p=` prints; it does not print and then toggle.
