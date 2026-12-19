@@ -30,6 +30,7 @@ main{width:min(1120px,94vw);margin:42px auto 70px}.top{display:flex;align-items:
     <button id="loadPreset">Load</button>
     <button id="run" class="primary">▶ Run</button>
     <button id="step">Step</button>
+    <button id="stop" class="danger">Stop</button>
     <button id="reset" class="danger">Reset</button>
   </div>
   <textarea id="code" spellcheck="false" aria-label="ProgramMath source code" placeholder="Type ProgramMath code here…">+ + + p= ÷ p= * p= % p= √ p=</textarea>
@@ -62,6 +63,7 @@ main{width:min(1120px,94vw);margin:42px auto 70px}.top{display:flex;align-items:
       <tr><td>r</td><td>Reset pixel int(value) % 64 (turn it off)</td></tr><tr><td>R</td><td>Reset all 64 pixels</td></tr>
       <tr><td>n</td><td>NOT accumulator truth value</td></tr><tr><td>a / o</td><td>AND / OR accumulator truth with current pixel</td></tr>
       <tr><td>gite / gife</td><td>Run quoted left or right code based on current pixel ON / OFF</td></tr>
+      <tr><td>l[number] { }</td><td>Repeat the block the given number of times</td></tr><tr><td>L { }</td><td>Repeat the block forever (use Stop in browser or Ctrl+C in Python)</td></tr>
     </tbody></table>
   </div>
 </section>
@@ -89,17 +91,27 @@ const presets={
 };
 
 function tokenize(src){
- const out=[];let i=0;
+ let i=0;
  const conditional=/^(gite|gife)\s*;\s*"((?:\\.|[^"\\])*)"\s*;\s*"((?:\\.|[^"\\])*)"/s;
- while(i<src.length){
-  if(/\s/.test(src[i])){i++;continue;}
-  const match=src.slice(i).match(conditional);
-  if(match){out.push({kind:match[1],left:match[2],right:match[3]});i+=match[0].length;continue;}
-  const pair=src.slice(i,i+2);
-  if(pair==="p="||pair==="=p"){out.push(pair);i+=2;continue;}
-  if(src.startsWith("gite",i)||src.startsWith("gife",i))throw new Error('Use: gite/gife ; "left code" ; "right code"');
-  const c=src[i++];if("+-÷/*%√v≠!=rRnao".includes(c))out.push(c);
- }return out;
+ function parse(inBlock=false){
+  const tokens=[];
+  while(i<src.length){
+   if(/\s/.test(src[i])){i++;continue;}
+   if(src[i]==="}"){if(!inBlock)throw new Error("Unexpected closing brace.");i++;return tokens;}
+   const loop=src.slice(i).match(/^(l(\d+)|L)\s*\{/);
+   if(loop){i+=loop[0].length;tokens.push({kind:"loop",count:loop[2]?Number(loop[2]):null,body:parse(true)});continue;}
+   if(src[i]==="{")throw new Error("A loop block must start with l[number] or L, e.g. l3 { + }");
+   const match=src.slice(i).match(conditional);
+   if(match){tokens.push({kind:match[1],left:match[2],right:match[3]});i+=match[0].length;continue;}
+   const pair=src.slice(i,i+2);
+   if(pair==="p="||pair==="=p"){tokens.push(pair);i+=2;continue;}
+   if(src.startsWith("gite",i)||src.startsWith("gife",i))throw new Error('Use: gite/gife ; "left code" ; "right code"');
+   const c=src[i++];if("+-÷/*%√v≠!=rRnao".includes(c))tokens.push(c);
+  }
+  if(inBlock)throw new Error("Unclosed loop block: missing '}'.");
+  return tokens;
+ }
+ return parse();
 }
 function fmt(n){return Number.isFinite(n)&&Number.isInteger(n)?String(n):String(n);}
 function logLine(text,kind=""){const el=document.createElement("div");if(kind)el.className=kind;el.textContent=text;$("log").append(el);$("log").scrollTop=$("log").scrollHeight;}
@@ -110,12 +122,15 @@ function draw(){
 }
 function reset(){value=0;pixels.fill(false);instructions=[];cursor=0;draw();logLine("State reset.");}
 function pixelIsOn(){return pixels[((Math.trunc(value)%N)+N)%N];}
-function executeToken(cmd){
+async function executeToken(cmd){
  if(typeof cmd==="object"){
-  const left=cmd.kind==="gite"?pixelIsOn():!pixelIsOn();
-  executeTokens(tokenize(left?cmd.left:cmd.right));return;
+  if(cmd.kind==="loop"){
+   if(cmd.count===null){while(running){await executeTokens(cmd.body);await new Promise(resolve=>setTimeout(resolve,0));}}
+   else for(let n=0;n<cmd.count&&running;n++)await executeTokens(cmd.body);
+  }else{const left=cmd.kind==="gite"?pixelIsOn():!pixelIsOn();await executeTokens(tokenize(left?cmd.left:cmd.right));}
+  return;
  }
- if(cmd==="p="||cmd==="=p"){logLine(fmt(value),"value");}
+ if(cmd==="p="||cmd==="=p")logLine(fmt(value),"value");
  else if(cmd==="+")value++;
  else if(cmd==="-")value--;
  else if(cmd==="÷"||cmd==="/")value/=2;
@@ -123,38 +138,39 @@ function executeToken(cmd){
  else if(cmd==="%")value%=2;
  else if(cmd==="√"||cmd==="v")value=value>=0?Math.sqrt(value):0;
  else if(cmd==="="){const i=((Math.trunc(value)%N)+N)%N;pixels[i]=!pixels[i];}
- else if(cmd==="r"){pixels[((Math.trunc(value)%N)+N)%N]=false;}
- else if(cmd==="R"){pixels.fill(false);}
- else if(cmd==="n"){value=value!==0?0:1;}
- else if(cmd==="a"){value=value!==0&&pixelIsOn()?1:0;}
- else if(cmd==="o"){value=value!==0||pixelIsOn()?1:0;}
+ else if(cmd==="r")pixels[((Math.trunc(value)%N)+N)%N]=false;
+ else if(cmd==="R")pixels.fill(false);
+ else if(cmd==="n")value=value!==0?0:1;
+ else if(cmd==="a")value=value!==0&&pixelIsOn()?1:0;
+ else if(cmd==="o")value=value!==0||pixelIsOn()?1:0;
  draw();
 }
-function executeTokens(tokens){
- for(let i=0;i<tokens.length;i++){
+async function executeTokens(tokens){
+ for(let i=0;i<tokens.length&&running;i++){
   const token=tokens[i];
   if(token==="≠"||token==="!") {if(value!==0&&i+1<tokens.length)i++;continue;}
-  executeToken(token);
+  await executeToken(token);
  }
 }
-function executeOne(){
+async function executeOne(){
  if(cursor>=instructions.length)return false;
  const cmd=instructions[cursor++];
  if(cmd==="≠"||cmd==="!"){if(value!==0&&cursor<instructions.length)cursor++;draw();return true;}
- executeToken(cmd);return true;
+ await executeToken(cmd);return true;
 }
 async function runAll(){
  if(running)return;running=true;
- while(cursor<instructions.length&&running){const before=cursor;executeOne();if($("delay").checked&&instructions[before]==="=")await new Promise(r=>setTimeout(r,110));}
+ while(cursor<instructions.length&&running){const before=cursor;await executeOne();if($("delay").checked&&instructions[before]==="=")await new Promise(r=>setTimeout(r,110));}
  running=false;logLine("Execution complete.");
 }
-function prepare(){try{instructions=tokenize($("code").value);cursor=0;logLine("Loaded "+instructions.length+" instruction(s).");draw();}catch(error){logLine(error.message);instructions=[];cursor=0;draw();}}
+function prepare(){try{running=true;instructions=tokenize($("code").value);cursor=0;logLine("Loaded "+instructions.length+" instruction(s).");draw();}catch(error){logLine(error.message);instructions=[];cursor=0;draw();}}
 function loadPreset(){const name=$("preset").value;if(!name)return;$("code").value=presets[name];reset();prepare();}
 Object.keys(presets).forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;$("preset").append(o);});
 $("loadPreset").addEventListener("click",loadPreset);
 $("run").addEventListener("click",()=>{if(cursor>=instructions.length)prepare();runAll();});
-$("step").addEventListener("click",()=>{if(cursor>=instructions.length)prepare();if(!executeOne())logLine("No more instructions.");});
-$("reset").addEventListener("click",reset);
+$("step").addEventListener("click",()=>{if(cursor>=instructions.length)prepare();executeOne().then(done=>{if(!done)logLine("No more instructions.");});});
+$("reset").addEventListener("click",()=>{running=false;reset();});
+$("stop").addEventListener("click",()=>{running=false;logLine("Execution stopped.");});
 $("clearLog").addEventListener("click",()=>$("log").replaceChildren());
 $("file").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;$("code").value=await file.text();reset();prepare();logLine("Opened "+file.name+".");e.target.value="";});
 $("code").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();prepare();runAll();}});
