@@ -123,6 +123,8 @@ function tokenize(src){
    if(m){i+=m[0].length;tokens.push({kind:"fn",name:m[1],body:parse(true)});continue;}
    m=src.slice(i).match(/^[<>]\s*-?\d+(?:\.\d+)?/);
    if(m){tokens.push({kind:"cmp",operator:m[0][0],number:Number(m[0].slice(1))});i+=m[0].length;continue;}
+   m=src.slice(i).match(/^\^\s*-?\d+(?:\.\d+)?/);
+   if(m){tokens.push({kind:"pow",number:Number(m[0].slice(1))});i+=m[0].length;continue;}
    if(src[i]==="}"){if(!inBlock)throw new Error("Unexpected closing brace.");i++;return tokens;}
    const loop=src.slice(i).match(/^(l(\d+)|L)\s*\{/);
    if(loop){i+=loop[0].length;tokens.push({kind:"loop",count:loop[2]?Number(loop[2]):null,body:parse(true)});continue;}
@@ -160,6 +162,7 @@ async function executeToken(cmd){
   else if(cmd.kind==="rand")value=Math.floor(Math.random()*(Math.max(0,cmd.number)+1));
   else if(cmd.kind==="input"){const raw=prompt(cmd.name+"?");value=Number(raw)||0;variables[cmd.name]=value;}
   else if(cmd.kind==="cmp")value=cmd.operator==="<"?Number(value<cmd.number):Number(value>cmd.number);
+  else if(cmd.kind==="pow")value=value**cmd.number;
   else if(cmd.kind==="loop"){
    if(cmd.count===null){while(running&&!loopBreak){await executeTokens(cmd.body);await new Promise(resolve=>setTimeout(resolve,90));}}
    else for(let n=0;n<cmd.count&&running&&!loopBreak;n++)await executeTokens(cmd.body);
