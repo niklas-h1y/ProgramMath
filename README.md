@@ -146,6 +146,6 @@ Define reusable code with fn draw { ... } and invoke it with call draw. Function
 - var limit = 5 followed by l5 { + p= } prints the first five positive integers.
 - array steps = [2, 4, 8] followed by at steps 2 loads 8.
 - fn pulse { = + = } followed by call pulse toggles two pixels.
-- l100 { + <50 b } demonstrates a conditional break.
+- l100 { + >50 b } demonstrates a conditional break.
 - L { G } repeatedly advances Conway's Game of Life; press Stop or Ctrl+C.
 - Use f followed by I to fill and then invert the display.
