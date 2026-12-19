@@ -71,15 +71,16 @@ const W=8, N=64;
 const pixels=Array(N).fill(false);
 let value=0, instructions=[], cursor=0, running=false, delayTimer=null;
 const $=id=>document.getElementById(id);
+function pixelProgram(indices){
+ let position=0;return [...new Set(indices)].sort((a,b)=>a-b).map(index=>{const code="+".repeat(index-position)+"=";position=index;return code;}).join(" ");
+}
 const presets={
  math_demo:"+ + + p= ÷ p= * p= % p= √ p=",
- smiley:"++++++++++=+=+=+++++=+++++=++++=+++==++++=++++=+++++++===++++++=",
- checkerboard:Array.from({length:64},(_,i)=>Math.floor(i/8)%2===i%8?"=".padStart(1,"="):"").join(""), 
- heart:"+++==++++++====++++++======++++++======+++++=====+++++++==+++++++++++=",
+ smiley:pixelProgram([10,11,12,13,17,22,26,29,34,37,42,45,51,52,53]),
+ checkerboard:pixelProgram(Array.from({length:64},(_,i)=>i).filter(i=>(Math.floor(i/8)+i%8)%2===0)),
+ heart:pixelProgram([3,4,10,11,12,13,17,18,19,20,21,22,25,26,27,28,29,30,34,35,36,37,38,43,44,51]),
  conditional_test:"+ ≠ + + p="
 };
-// Explicit checkerboard program: move accumulator to each even-parity pixel and toggle it.
-presets.checkerboard=Array.from({length:64},(_,i)=>((Math.floor(i/8)+i%8)%2===0?"+".repeat(i-(i?Array.from({length:i},(_,j)=>((Math.floor(j/8)+j%8)%2===0)?j:-1).filter(j=>j>=0).at(-1)||0))+"=":"")).join(" ");
 
 function tokenize(src){
  const out=[]; for(let i=0;i<src.length;){
