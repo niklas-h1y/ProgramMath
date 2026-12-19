@@ -56,7 +56,7 @@ PRESETS: dict[str, str] = {
         51,
     ]),
     "conditional_test": '+ + + = gite ; "p=+" ; "p=-" gife ; "p=+" ; "p=-" p=',
-    "logic_demo": '+ + + = a p= n p= o p=',
+    "logic_demo": '+ + + = a p= n p= = o p= n p=',
     "pixel_condition_demo": '+ + + = gite ; "p=++" ; "p=--" gife ; "p=+" ; "p=-" p=',
 }
 
