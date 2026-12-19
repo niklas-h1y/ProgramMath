@@ -87,7 +87,7 @@ const presets={
  conditional_test:'+ + + = gite ; "p=+" ; "p=-" gife ; "p=+" ; "p=-" p=',
  logic_demo:'+ + + = a p= n p= = o p= n p=',
  pixel_condition_demo:'+ + + = gite ; "p=++" ; "p=--" gife ; "p=+" ; "p=-" p=',
- conways_game_of_life:"L { G }", bouncing_ball:"L { B }", maze_generator:"Z"
+ conways_game_of_life:pixelProgram([1,10,16,17,18])+" L { G }", bouncing_ball:"L { B }", maze_generator:"Z"
 };
 
 function tokenize(src){
@@ -181,7 +181,7 @@ async function executeToken(cmd){
  else if(cmd==="m"){const p=pixels.slice();pixels.fill(false);p.forEach((on,i)=>{if(on)pixels[(i+Math.trunc(value)+64)%64]=true;});}
  else if(cmd==="G"){const p=pixels.slice();for(let y=0;y<8;y++)for(let x=0;x<8;x++){let n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)n+=p[((y+dy+8)%8)*8+(x+dx+8)%8]?1:0;pixels[y*8+x]=n===3||(p[y*8+x]&&n===2);}}
  else if(cmd==="B"){const [x,y,dx0,dy0]=ball;pixels.fill(false);pixels[y*8+x]=true;const dx=x+dx0<0||x+dx0>7?-dx0:dx0,dy=y+dy0<0||y+dy0>7?-dy0:dy0;ball=[x+dx,y+dy,dx,dy];}
- else if(cmd==="Z"){pixels.fill(false);for(let y=1;y<7;y+=2)for(let x=1;x<7;x+=2){pixels[y*8+x]=true;pixels[(y+Math.floor(Math.random()*2))*8+(x+Math.floor(Math.random()*2))]=true;}}
+ else if(cmd==="Z"){pixels.fill(true);const stack=[[1,1]],seen=new Set(["1,1"]);pixels[9]=false;while(stack.length){const [x,y]=stack[stack.length-1],choices=[[x+2,y],[x-2,y],[x,y+2],[x,y-2]].filter(([a,b])=>a>=1&&a<=5&&b>=1&&b<=5&&!seen.has(a+","+b));if(!choices.length){stack.pop();continue;}const [nx,ny]=choices[Math.floor(Math.random()*choices.length)];pixels[((y+ny)/2)*8+(x+nx)/2]=false;pixels[ny*8+nx]=false;seen.add(nx+","+ny);stack.push([nx,ny]);}pixels[8]=false;pixels[55]=false;}
  else if(cmd==="b")loopBreak=true;
  draw();
 }
