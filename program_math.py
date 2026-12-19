@@ -215,7 +215,7 @@ class ProgramMath:
         while i < len(raw):
             t=raw[i]; i+=1
             if t.isspace(): continue
-            if t.startswith("var "):
+            if t.startswith("var ") or t.startswith("set "):
                 m=re.match(r"var\s+(\w+)\s*=\s*(-?[\d.]+)",t); tokens.append(("var",m[1],float(m[2]))); continue
             if t.startswith("array "):
                 m=re.match(r"array\s+(\w+)\s*=\s*\[([^]]*)\]",t); tokens.append(("array",m[1],[float(x) for x in m[2].split(",") if x.strip()])); continue
@@ -251,7 +251,7 @@ class ProgramMath:
 
     def _execute_tokens(self, commands):
         i=0
-        while i < len(commands):
+        while i < len(commands) and not self.loop_break:
             cmd=commands[i]; i+=1
             if cmd == "b": self.loop_break=True; return
             if isinstance(cmd,tuple):
