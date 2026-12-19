@@ -159,42 +159,66 @@ class ProgramMath:
         # The tokenizer only emits recognized single-character commands.
 
     @staticmethod
-    def tokenize(source: str) -> list[str | tuple[str, str, str]]:
-        """Tokenize commands and quoted gite/gife branches."""
-        commands: list[str | tuple[str, str, str]] = []
-        i = 0
+    def tokenize(source: str) -> list:
+        """Parse commands, conditional branches, and nested loop blocks."""
         conditional = re.compile(
             r'(gite|gife)\s*;\s*"((?:\\.|[^"\\])*)"\s*;\s*"((?:\\.|[^"\\])*)"',
             re.DOTALL,
         )
-        while i < len(source):
-            if source[i].isspace():
-                i += 1
-                continue
-            match = conditional.match(source, i)
-            if match:
-                commands.append((match.group(1), match.group(2), match.group(3)))
-                i = match.end()
-                continue
-            pair = source[i:i + 2]
-            if pair in ("p=", "=p"):
-                commands.append(pair)
-                i += 2
-                continue
-            if source.startswith("gite", i) or source.startswith("gife", i):
-                raise ValueError('Conditional syntax: gite/gife ; "left code" ; "right code"')
-            char = source[i]
-            if char in "+-÷/*%√v≠!=rRnao":
-                commands.append(char)
-            i += 1
-        return commands
+        def parse(position: int, in_block: bool = False) -> tuple[list, int]:
+            commands: list = []
+            while position < len(source):
+                if source[position].isspace():
+                    position += 1
+                    continue
+                if source[position] == "}":
+                    if not in_block:
+                        raise ValueError("Unexpected closing brace.")
+                    return commands, position + 1
+                loop = re.match(r"(l(\d+)|L)\s*\{", source[position:])
+                if loop:
+                    count = int(loop.group(2)) if loop.group(2) else None
+                    body, position = parse(position + loop.end(), True)
+                    commands.append(("loop", count, body))
+                    continue
+                if source[position] == "{":
+                    raise ValueError('A loop block must start with l[number] or L, e.g. l3 { + }')
+                match = conditional.match(source, position)
+                if match:
+                    commands.append((match.group(1), match.group(2), match.group(3)))
+                    position = match.end()
+                    continue
+                pair = source[position:position + 2]
+                if pair in ("p=", "=p"):
+                    commands.append(pair)
+                    position += 2
+                    continue
+                if source.startswith("gite", position) or source.startswith("gife", position):
+                    raise ValueError('Conditional syntax: gite/gife ; "left code" ; "right code"')
+                char = source[position]
+                if char in "+-÷/*%√v≠!=rRnao":
+                    commands.append(char)
+                position += 1
+            if in_block:
+                raise ValueError("Unclosed loop block: missing '}'.")
+            return commands, position
+        return parse(0)[0]
 
-    def _execute_tokens(self, commands: list[str | tuple[str, str, str]]) -> None:
+    def _execute_tokens(self, commands: list) -> None:
         i = 0
         while i < len(commands):
             command = commands[i]
             i += 1
             if isinstance(command, tuple):
+                if command[0] == "loop":
+                    _, count, body = command
+                    if count is None:
+                        while True:
+                            self._execute_tokens(body)
+                    else:
+                        for _ in range(count):
+                            self._execute_tokens(body)
+                    continue
                 kind, when_true, when_false = command
                 pixel_on = self._pixel_is_on()
                 take_left = pixel_on if kind == "gite" else not pixel_on
