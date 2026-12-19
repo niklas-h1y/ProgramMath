@@ -189,12 +189,14 @@ class ProgramMath:
                 for x in range(8):
                     n=sum(old[((y+dy)%8)*8+(x+dx)%8] for dy in (-1,0,1) for dx in (-1,0,1) if dx or dy)
                     self.pixels[y*8+x] = n==3 or (old[y*8+x] and n==2)
+            if self.render_enabled: self.render(); time.sleep(self.delay or 0.12)
         elif command == "B":
             x,y,dx,dy=self.ball
             self.pixels=[False]*64; self.pixels[y*8+x]=True
             if x+dx<0 or x+dx>7: dx=-dx
             if y+dy<0 or y+dy>7: dy=-dy
             self.ball=[x+dx,y+dy,dx,dy]
+            if self.render_enabled: self.render(); time.sleep(self.delay or 0.12)
         elif command == "Z":
             import random
             self.pixels=[True]*64
@@ -207,6 +209,7 @@ class ProgramMath:
                 nx,ny=random.choice(choices); self.pixels[((y+ny)//2)*8+(x+nx)//2]=False
                 self.pixels[ny*8+nx]=False; visited.add((nx,ny)); stack.append((nx,ny))
             self.pixels[1*8]=False; self.pixels[6*8+7]=False
+            if self.render_enabled: self.render()
 
     @staticmethod
     def tokenize(source: str) -> list:
