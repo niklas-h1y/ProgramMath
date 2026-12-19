@@ -58,11 +58,20 @@ state persists between input lines until `:reset`.
 | `≠` or `!` | If `value != 0`, skip the next recognized command. |
 | `p=` or `=p` | Print `value` without changing the grid. Integral values print without a decimal part. |
 | `=` | Toggle pixel `int(value) % 64` and render the grid. |
+| `r` | Turn OFF pixel `int(value) % 64`. |
+| `R` | Turn OFF all 64 pixels. |
+| `n` | Boolean NOT: set `value` to 1 if it is zero, otherwise 0. |
+| `a` | Boolean AND: set `value` to 1 only if `value` is nonzero and the pixel at `int(value) % 64` is ON; otherwise 0. |
+| `o` | Boolean OR: set `value` to 1 if `value` is nonzero or that pixel is ON; otherwise 0. |
+| `gite ; "left code" ; "right code"` | If the pixel at `int(value) % 64` is ON, execute the left quoted source; otherwise execute the right source. |
+| `gife ; "left code" ; "right code"` | If that pixel is OFF, execute the left quoted source; otherwise execute the right source. |
 
 The two-character print commands are recognized before the single-character
 pixel toggle. For example, `p=` prints; it does not print and then toggle.
-Conditional skip counts the next recognized instruction (including a two-character
-print command); ignored whitespace and unknown characters do not count.
+The `gite` and `gife` commands take two quoted source branches separated by
+semicolons; only the selected branch executes. Boolean commands `a` and `o`
+read the pixel at the current accumulator index before replacing the accumulator
+with 0 or 1. `n` negates the accumulator's truth value.
 
 ## Built-in presets
 
@@ -75,7 +84,9 @@ the startup menu.
 | `smiley` | A simple face drawn on the 8×8 grid. |
 | `checkerboard` | Alternating ON/OFF pixels. |
 | `heart` | A pixel-art heart. |
-| `conditional_test` | Conditional skip using `≠`. |
+| `conditional_test` | Pixel-conditioned branches using `gite` and `gife`. |
+| `logic_demo` | Boolean NOT, AND, and OR with the current pixel. |
+| `pixel_condition_demo` | Both conditional branch commands and quoted source. |
 
 Preset source is stored in the `PRESETS` dictionary in `program_math.py`.
 The drawing presets are ordinary ProgramMath programs generated as sequences
