@@ -197,13 +197,16 @@ class ProgramMath:
             self.ball=[x+dx,y+dy,dx,dy]
         elif command == "Z":
             import random
-            self.pixels=[False]*64
-            for y in range(1,7,2):
-                for x in range(1,7,2): self.pixels[y*8+x]=True
-            for y in range(1,7,2):
-                for x in range(1,7,2):
-                    nx=min(7,x+random.choice([-1,1])); ny=min(7,y+random.choice([-1,1]))
-                    self.pixels[ny*8+nx]=True
+            self.pixels=[True]*64
+            start=(1,1); stack=[start]; visited={start}; self.pixels[9]=False
+            while stack:
+                x,y=stack[-1]
+                choices=[(x+dx,y+dy) for dx,dy in ((2,0),(-2,0),(0,2),(0,-2))
+                         if 1<=x+dx<=5 and 1<=y+dy<=5 and (x+dx,y+dy) not in visited]
+                if not choices: stack.pop(); continue
+                nx,ny=random.choice(choices); self.pixels[((y+ny)//2)*8+(x+nx)//2]=False
+                self.pixels[ny*8+nx]=False; visited.add((nx,ny)); stack.append((nx,ny))
+            self.pixels[1*8]=False; self.pixels[6*8+7]=False
 
     @staticmethod
     def tokenize(source: str) -> list:
