@@ -60,6 +60,8 @@ main{width:min(1120px,94vw);margin:42px auto 70px}.top{display:flex;align-items:
       <tr><td>≠ or !</td><td>If nonzero, skip next instruction</td></tr>
       <tr><td>p= or =p</td><td>Print accumulator</td></tr><tr><td>=</td><td>Toggle pixel int(value) % 64</td></tr>
       <tr><td>r</td><td>Reset pixel int(value) % 64 (turn it off)</td></tr><tr><td>R</td><td>Reset all 64 pixels</td></tr>
+      <tr><td>n</td><td>NOT accumulator truth value</td></tr><tr><td>a / o</td><td>AND / OR accumulator truth with current pixel</td></tr>
+      <tr><td>gite / gife</td><td>Run quoted left or right code based on current pixel ON / OFF</td></tr>
     </tbody></table>
   </div>
 </section>
@@ -80,15 +82,23 @@ const presets={
  smiley:pixelProgram([10,11,12,13,17,22,26,29,34,37,42,45,51,52,53]),
  checkerboard:pixelProgram(Array.from({length:64},(_,i)=>i).filter(i=>(Math.floor(i/8)+i%8)%2===0)),
  heart:pixelProgram([3,4,10,11,12,13,17,18,19,20,21,22,25,26,27,28,29,30,34,35,36,37,38,43,44,51]),
- conditional_test:"+ ≠ + + p="
+ conditional_test:'+ + + = gite ; "p=+" ; "p=-" gife ; "p=+" ; "p=-" p=',
+ logic_demo:'+ + + = a p= n p= o p=',
+ pixel_condition_demo:'+ + + = gite ; "p=++" ; "p=--" gife ; "p=+" ; "p=-" p='
 };
 
 function tokenize(src){
- const out=[]; for(let i=0;i<src.length;){
+ const out=[];let i=0;
+ const conditional=/^(gite|gife)\s*;\s*"((?:\\.|[^"\\])*)"\s*;\s*"((?:\\.|[^"\\])*)"/s;
+ while(i<src.length){
+  if(/\s/.test(src[i])){i++;continue;}
+  const match=src.slice(i).match(conditional);
+  if(match){out.push({kind:match[1],left:match[2],right:match[3]});i+=match[0].length;continue;}
   const pair=src.slice(i,i+2);
   if(pair==="p="||pair==="=p"){out.push(pair);i+=2;continue;}
-  const c=src[i++]; if("+-÷/*%√v≠!=rR".includes(c))out.push(c);
- } return out;
+  if(src.startsWith("gite",i)||src.startsWith("gife",i))throw new Error('Use: gite/gife ; "left code" ; "right code"');
+  const c=src[i++];if("+-÷/*%√v≠!=rRnao".includes(c))out.push(c);
+ }return out;
 }
 function fmt(n){return Number.isFinite(n)&&Number.isInteger(n)?String(n):String(n);}
 function logLine(text,kind=""){const el=document.createElement("div");if(kind)el.className=kind;el.textContent=text;$("log").append(el);$("log").scrollTop=$("log").scrollHeight;}
@@ -98,9 +108,12 @@ function draw(){
  $("value").textContent=fmt(value);$("count").textContent=pixels.filter(Boolean).length+" / 64";$("position").textContent=cursor+" / "+instructions.length;
 }
 function reset(){value=0;pixels.fill(false);instructions=[];cursor=0;draw();logLine("State reset.");}
-function executeOne(){
- if(cursor>=instructions.length)return false;
- const cmd=instructions[cursor++];
+function pixelIsOn(){return pixels[((Math.trunc(value)%N)+N)%N];}
+function executeToken(cmd){
+ if(typeof cmd==="object"){
+  const left=cmd.kind==="gite"?pixelIsOn():!pixelIsOn();
+  executeTokens(tokenize(left?cmd.left:cmd.right));return;
+ }
  if(cmd==="p="||cmd==="=p"){logLine(fmt(value),"value");}
  else if(cmd==="+")value++;
  else if(cmd==="-")value--;
@@ -112,14 +125,22 @@ function executeOne(){
  else if(cmd==="="){const i=((Math.trunc(value)%N)+N)%N;pixels[i]=!pixels[i];}
  else if(cmd==="r"){pixels[((Math.trunc(value)%N)+N)%N]=false;}
  else if(cmd==="R"){pixels.fill(false);}
- draw();return true;
+ else if(cmd==="n"){value=value!==0?0:1;}
+ else if(cmd==="a"){value=value!==0&&pixelIsOn()?1:0;}
+ else if(cmd==="o"){value=value!==0||pixelIsOn()?1:0;}
+ draw();
+}
+function executeTokens(tokens){for(const token of tokens)executeToken(token);}
+function executeOne(){
+ if(cursor>=instructions.length)return false;
+ const cmd=instructions[cursor++];executeToken(cmd);return true;
 }
 async function runAll(){
  if(running)return;running=true;
  while(cursor<instructions.length&&running){const before=cursor;executeOne();if($("delay").checked&&instructions[before]==="=")await new Promise(r=>setTimeout(r,110));}
  running=false;logLine("Execution complete.");
 }
-function prepare(){instructions=tokenize($("code").value);cursor=0;logLine("Loaded "+instructions.length+" instruction(s).");draw();}
+function prepare(){try{instructions=tokenize($("code").value);cursor=0;logLine("Loaded "+instructions.length+" instruction(s).");draw();}catch(error){logLine(error.message);instructions=[];cursor=0;draw();}}
 function loadPreset(){const name=$("preset").value;if(!name)return;$("code").value=presets[name];reset();prepare();}
 Object.keys(presets).forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;$("preset").append(o);});
 $("loadPreset").addEventListener("click",loadPreset);
