@@ -268,8 +268,10 @@ class ProgramMath:
         while i < len(commands) and not self.loop_break:
             cmd=commands[i]; i+=1
             if cmd == "b":
-                if self.loop_depth: self.loop_break=True
-                return
+                if self.loop_depth:
+                    self.loop_break=True
+                    return
+                continue
             if isinstance(cmd,tuple):
                 if cmd[0]=="loop":
                     _,count,body=cmd; n=0; self.loop_depth += 1
