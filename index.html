@@ -59,6 +59,7 @@ main{width:min(1120px,94vw);margin:42px auto 70px}.top{display:flex;align-items:
       <tr><td>%</td><td>Remainder modulo 2</td></tr><tr><td>√ or v</td><td>Square root (negative → 0)</td></tr>
       <tr><td>≠ or !</td><td>If nonzero, skip next instruction</td></tr>
       <tr><td>p= or =p</td><td>Print accumulator</td></tr><tr><td>=</td><td>Toggle pixel int(value) % 64</td></tr>
+      <tr><td>r</td><td>Reset pixel int(value) % 64 (turn it off)</td></tr><tr><td>R</td><td>Reset all 64 pixels</td></tr>
     </tbody></table>
   </div>
 </section>
@@ -86,7 +87,7 @@ function tokenize(src){
  const out=[]; for(let i=0;i<src.length;){
   const pair=src.slice(i,i+2);
   if(pair==="p="||pair==="=p"){out.push(pair);i+=2;continue;}
-  const c=src[i++]; if("+-÷/*%√v≠!=".includes(c))out.push(c);
+  const c=src[i++]; if("+-÷/*%√v≠!=rR".includes(c))out.push(c);
  } return out;
 }
 function fmt(n){return Number.isFinite(n)&&Number.isInteger(n)?String(n):String(n);}
@@ -108,7 +109,9 @@ function executeOne(){
  else if(cmd==="%")value%=2;
  else if(cmd==="√"||cmd==="v")value=value>=0?Math.sqrt(value):0;
  else if(cmd==="≠"||cmd==="!"){if(value!==0&&cursor<instructions.length)cursor++;}
- else if(cmd==="="){pixels[((Math.trunc(value)%N)+N)%N]=!pixels[((Math.trunc(value)%N)+N)%N];}
+ else if(cmd==="="){const i=((Math.trunc(value)%N)+N)%N;pixels[i]=!pixels[i];}
+ else if(cmd==="r"){pixels[((Math.trunc(value)%N)+N)%N]=false;}
+ else if(cmd==="R"){pixels.fill(false);}
  draw();return true;
 }
 async function runAll(){
