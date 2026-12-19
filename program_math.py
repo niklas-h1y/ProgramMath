@@ -210,6 +210,7 @@ class ProgramMath:
         """Tokenize simple commands, structured statements and nested blocks."""
         source = re.sub(r"#[^\n]*", "", source)
         pattern = r'var\s+\w+\s*=\s*-?\d+(?:\.\d+)?|array\s+\w+\s*=\s*\[[^]]*\]|push\s+\w+\s+-?\d+(?:\.\d+)?|at\s+\w+\s+-?\d+(?:\.\d+)?|(?:get|call|input)\s+\w+|rand\s+\d+|fn\s+\w+\s*\{|l\d*\s*\{|L\s*\{|[<>]\s*-?\d+(?:\.\d+)?|gite\s*;\s*"[^"]*"\s*;\s*"[^"]*"|p=|=p|[{}]|.'
+        source = re.sub(r"#[^\\n]*", "", source)
         raw = re.findall(pattern, source, re.S)
         tokens=[]; i=0
         while i < len(raw):
