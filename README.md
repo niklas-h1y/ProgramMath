@@ -62,7 +62,7 @@ state persists between input lines until `:reset`.
 | `R` | Turn OFF all 64 pixels. |
 | `c` | Clear accumulator. |
 | `d` / `s` | Push accumulator / swap it with the stack top. |
-| `^` | Square accumulator. |
+| `^` | Square accumulator; `^3` raises it to the third power. |
 | `<number` / `>number` | Compare against a literal; result is 0 or 1. |
 | `m` | Move lit pixels by accumulator positions, wrapping around. |
 | `f` / `I` | Fill board / invert all pixels. |
