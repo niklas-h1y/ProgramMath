@@ -64,6 +64,17 @@ main{width:min(1120px,94vw);margin:42px auto 70px}.top{display:flex;align-items:
       <tr><td>n</td><td>NOT accumulator truth value</td></tr><tr><td>a / o</td><td>AND / OR accumulator truth with current pixel</td></tr>
       <tr><td>gite / gife</td><td>Run quoted left or right code based on current pixel ON / OFF</td></tr>
       <tr><td>l[number] { }</td><td>Repeat the block the given number of times</td></tr><tr><td>L { }</td><td>Repeat the block forever (use Stop in browser or Ctrl+C in Python)</td></tr>
+      <tr><td>c</td><td>Clear accumulator</td></tr><tr><td>d / s</td><td>Push accumulator / swap with stack top</td></tr>
+      <tr><td>^</td><td>Square accumulator</td></tr><tr><td>&lt;n / &gt;n</td><td>Compare accumulator with number n; result is 0 or 1</td></tr>
+      <tr><td>m</td><td>Move lit pixels by accumulator positions</td></tr><tr><td>f / I</td><td>Fill board / invert all pixels</td></tr>
+      <tr><td>H / M / T</td><td>Shift left / mirror horizontally / rotate clockwise</td></tr>
+      <tr><td>b</td><td>Break out of the current loop</td></tr>
+      <tr><td>G / B / Z</td><td>One Game of Life generation / one ball step / generate a maze</td></tr>
+      <tr><td>var x = n</td><td>Declare or set numeric variable; get x loads it</td></tr>
+      <tr><td>array a = [1,2]</td><td>Create array; push a 3 appends; at a 0 loads an element</td></tr>
+      <tr><td>fn name { }</td><td>Define function; call name executes it</td></tr>
+      <tr><td>input name / rand n</td><td>Read a number into variable / random integer from 0 to n</td></tr>
+      <tr><td># comment</td><td>Ignore rest of line</td></tr>
     </tbody></table>
   </div>
 </section>
