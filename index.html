@@ -146,7 +146,7 @@ function draw(){
  pixels.forEach((on,i)=>{const b=document.createElement("button");b.className="pixel"+(on?" on":"");b.type="button";b.title="Pixel "+i+" ("+Math.floor(i/8)+", "+(i%8)+")";b.setAttribute("aria-label","Pixel "+i+" "+(on?"on":"off"));b.addEventListener("click",()=>{pixels[i]=!pixels[i];draw();});screen.append(b);});
  $("value").textContent=fmt(value);$("count").textContent=pixels.filter(Boolean).length+" / 64";$("position").textContent=cursor+" / "+instructions.length;
 }
-function reset(){value=0;pixels.fill(false);instructions=[];cursor=0;draw();logLine("State reset.");}
+function reset(){value=0;pixels.fill(false);instructions=[];cursor=0;stack=[];variables={};arrays={};functions={};loopBreak=false;ball=[0,0,1,1];running=false;draw();logLine("State reset.");}
 function pixelIsOn(){return pixels[((Math.trunc(value)%N)+N)%N];}
 async function executeToken(cmd){
  if(typeof cmd==="object"){
@@ -161,7 +161,7 @@ async function executeToken(cmd){
   else if(cmd.kind==="input"){const raw=prompt(cmd.name+"?");value=Number(raw)||0;variables[cmd.name]=value;}
   else if(cmd.kind==="cmp")value=cmd.operator==="<"?Number(value<cmd.number):Number(value>cmd.number);
   else if(cmd.kind==="loop"){
-   if(cmd.count===null){while(running&&!loopBreak){await executeTokens(cmd.body);await new Promise(resolve=>setTimeout(resolve,0));}}
+   if(cmd.count===null){while(running&&!loopBreak){await executeTokens(cmd.body);await new Promise(resolve=>setTimeout(resolve,90));}}
    else for(let n=0;n<cmd.count&&running&&!loopBreak;n++)await executeTokens(cmd.body);
    loopBreak=false;
   }else if(cmd.kind==="gite"||cmd.kind==="gife"){const on=pixelIsOn(),left=cmd.kind==="gite"?on:!on;await executeTokens(tokenize(left?cmd.left:cmd.right));}
@@ -214,7 +214,7 @@ async function runAll(){
  while(cursor<instructions.length&&running){const before=cursor;await executeOne();if($("delay").checked&&instructions[before]==="=")await new Promise(r=>setTimeout(r,110));}
  running=false;logLine("Execution complete.");
 }
-function prepare(){try{running=true;instructions=tokenize($("code").value);cursor=0;logLine("Loaded "+instructions.length+" instruction(s).");draw();}catch(error){logLine(error.message);instructions=[];cursor=0;draw();}}
+function prepare(){try{running=false;loopBreak=false;instructions=tokenize($("code").value);cursor=0;logLine("Loaded "+instructions.length+" instruction(s).");draw();}catch(error){logLine(error.message);instructions=[];cursor=0;draw();}}
 function loadPreset(){const name=$("preset").value;if(!name)return;$("code").value=presets[name];reset();prepare();}
 Object.keys(presets).forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;$("preset").append(o);});
 $("loadPreset").addEventListener("click",loadPreset);
