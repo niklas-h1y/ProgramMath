@@ -110,6 +110,17 @@ class ProgramMath:
             if self.delay:
                 time.sleep(self.delay)
 
+    def _reset_pixel(self) -> None:
+        index = int(self.value) % PIXEL_COUNT
+        self.pixels[index] = False
+        if self.render_enabled:
+            self.render()
+
+    def _reset_board(self) -> None:
+        self.pixels = [False] * PIXEL_COUNT
+        if self.render_enabled:
+            self.render()
+
     def _execute_command(self, command: str) -> None:
         if command in ("p=", "=p"):
             self.output(str(self._display_number(self.value)))
@@ -128,6 +139,10 @@ class ProgramMath:
             self.value = math.sqrt(self.value) if self.value >= 0 else 0
         elif command == "=":
             self._toggle_pixel()
+        elif command == "r":
+            self._reset_pixel()
+        elif command == "R":
+            self._reset_board()
         # The tokenizer only emits recognized commands.
 
     @staticmethod
@@ -142,7 +157,7 @@ class ProgramMath:
                 i += 2
                 continue
             char = source[i]
-            if char in "+-÷/*%√v≠!=":
+            if char in "+-÷/*%√v≠!=rR":
                 commands.append(char)
             # All whitespace and unknown characters are deliberately ignored.
             i += 1
