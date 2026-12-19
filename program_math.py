@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""ProgramMath: a tiny accumulator-and-pixel-grid interpreter.
+
+Run with: python program_math.py
+          python program_math.py example.pmath
+          python program_math.py --preset smiley
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+import time
+from pathlib import Path
+from typing import Callable
+
+WIDTH = 8
+PIXEL_COUNT = WIDTH * WIDTH
+ON = "⬛"
+OFF = "⬜"
+
+
+def _pixel_program(indices: list[int]) -> str:
+    """Build a compact program that turns on sorted pixel indices."""
+    code: list[str] = []
+    position = 0
+    for index in sorted(set(indices)):
+        if not 0 <= index < PIXEL_COUNT:
+            raise ValueError(f"Pixel index out of range: {index}")
+        code.extend("+" for _ in range(index - position))
+        code.append("=")
+        position = index
+    return " ".join(code)
+
+
+# Presets are ordinary ProgramMath source. Add or edit entries here.
+PRESETS: dict[str, str] = {
+    "math_demo": "+ + + p= ÷ p= * p= % p= √ p=",
+    "smiley": _pixel_program([
+        10, 11, 12, 13, 17, 22, 26, 29, 34, 37, 42, 45, 51, 52, 53,
+    ]),
+    "checkerboard": _pixel_program([
+        row * WIDTH + col
+        for row in range(WIDTH)
+        for col in range(WIDTH)
+        if (row + col) % 2 == 0
+    ]),
+    "heart": _pixel_program([
+        3, 4,
+        10, 11, 12, 13,
+        17, 18, 19, 20, 21, 22,
+        25, 26, 27, 28, 29, 30,
+        34, 35, 36, 37, 38,
+        43, 44,
+        51,
+    ]),
+    "conditional_test": "+ ≠ + + p=",
+}
+
+
+class ProgramMath:
+    """Interpreter state and command dispatch for ProgramMath."""
+
+    def __init__(
+        self,
+        *,
+        render: bool = True,
+        delay: float = 0.0,
+        output: Callable[[str], None] = print,
+    ) -> None:
+        self.value: float = 0
+        self.pixels: list[bool] = [False] * PIXEL_COUNT
+        self.render_enabled = render
+        self.delay = max(0.0, delay)
+        self.output = output
+
+    @staticmethod
+    def _display_number(number: float) -> int | float:
+        """Avoid displaying integral floats with a trailing .0."""
+        if math.isfinite(number) and number.is_integer():
+            return int(number)
+        return number
+
+    def render(self) -> None:
+        """Print the current 8x8 grid with row/column guides."""
+        self.output("    0 1 2 3 4 5 6 7")
+        self.output("   -----------------")
+        for row in range(WIDTH):
+            cells = " ".join(
+                ON if self.pixels[row * WIDTH + col] else OFF
+                for col in range(WIDTH)
+            )
+            self.output(f"{row} | {cells}")
+        self.output(f"value = {self._display_number(self.value)}")
+
+    def reset(self) -> None:
+        self.value = 0
+        self.pixels = [False] * PIXEL_COUNT
+        self.output("ProgramMath state reset.")
+        if self.render_enabled:
+            self.render()
+
+    def _toggle_pixel(self) -> None:
+        index = int(self.value) % PIXEL_COUNT
+        self.pixels[index] = not self.pixels[index]
+        if self.render_enabled:
+            self.render()
+            if self.delay:
+                time.sleep(self.delay)
+
+    def _execute_command(self, command: str) -> None:
+        if command in ("p=", "=p"):
+            self.output(str(self._display_number(self.value)))
+        elif command == "+":
+            self.value += 1
+        elif command == "-":
+            self.value -= 1
+        elif command in ("÷", "/"):
+            self.value /= 2
+        elif command == "*":
+            self.value *= 2
+        elif command == "%":
+            self.value %= 2
+        elif command in ("√", "v"):
+            # Real-valued accumulator: a negative square root safely becomes 0.
+            self.value = math.sqrt(self.value) if self.value >= 0 else 0
+        elif command == "=":
+            self._toggle_pixel()
+        # The tokenizer only emits recognized commands.
+
+    @staticmethod
+    def tokenize(source: str) -> list[str]:
+        """Recognize two-character print commands before the single '='."""
+        commands: list[str] = []
+        i = 0
+        while i < len(source):
+            pair = source[i:i + 2]
+            if pair in ("p=", "=p"):
+                commands.append(pair)
+                i += 2
+                continue
+            char = source[i]
+            if char in "+-÷/*%√v≠!=":
+                commands.append(char)
+            # All whitespace and unknown characters are deliberately ignored.
+            i += 1
+        return commands
+
+    def execute(self, source: str) -> None:
+        """Execute source against the current state (state persists between calls)."""
+        commands = self.tokenize(source)
+        i = 0
+        while i < len(commands):
+            command = commands[i]
+            i += 1
+            if command in ("≠", "!"):
+                if self.value != 0 and i < len(commands):
+                    i += 1
+                continue
+            self._execute_command(command)
+
+
+def run_preset(name: str, *, delay: float = 0.0) -> None:
+    source = PRESETS[name]
+    print(f"Running preset: {name}")
+    interpreter = ProgramMath(delay=delay)
+    interpreter.execute(source)
+    print("Preset finished.")
+
+
+def repl(*, delay: float = 0.0) -> None:
+    interpreter = ProgramMath(delay=delay)
+    print("ProgramMath interactive mode")
+    print("Enter code to execute. Commands: :screen, :reset, :help, :quit")
+    while True:
+        try:
+            line = input("pmath> ")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        command = line.strip().lower()
+        if command in (":quit", ":q", ":exit"):
+            break
+        if command == ":reset":
+            interpreter.reset()
+        elif command == ":screen":
+            interpreter.render()
+        elif command == ":help":
+            print("Type ProgramMath source. State persists between lines.")
+            print(":screen shows the grid; :reset clears state; :quit exits.")
+        elif line.strip():
+            interpreter.execute(line)
+
+
+def choose_mode() -> None:
+    print("ProgramMath")
+    print("-----------")
+    print("1) Choose a built-in preset")
+    print("2) Run a .pmath file")
+    print("3) Interactive REPL")
+    while True:
+        try:
+            choice = input("Select 1-3 (or q to quit): ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if choice in ("q", "quit", "0"):
+            return
+        if choice == "1":
+            names = list(PRESETS)
+            for number, name in enumerate(names, 1):
+                print(f"{number}) {name}")
+            selection = input("Preset name or number: ").strip().lower()
+            if selection.isdigit() and 1 <= int(selection) <= len(names):
+                selection = names[int(selection) - 1]
+            if selection in PRESETS:
+                run_preset(selection)
+            else:
+                print(f"Unknown preset: {selection}")
+            return
+        if choice == "2":
+            filename = input("Path to .pmath file: ").strip()
+            run_file(Path(filename))
+            return
+        if choice == "3":
+            repl()
+            return
+        print("Please enter 1, 2, 3, or q.")
+
+
+def run_file(path: Path, *, delay: float = 0.0) -> None:
+    try:
+        source = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"Could not read {path}: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
+    interpreter = ProgramMath(delay=delay)
+    print(f"Running {path}")
+    interpreter.execute(source)
+    print("Program finished.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Run ProgramMath programs or use the interactive REPL."
+    )
+    parser.add_argument("file", nargs="?", help="Path to a .pmath source file")
+    parser.add_argument("-p", "--preset", choices=sorted(PRESETS),
+                        help="Run a built-in preset by name")
+    parser.add_argument("--repl", action="store_true",
+                        help="Start interactive mode directly")
+    parser.add_argument("--list-presets", action="store_true",
+                        help="List built-in preset names and exit")
+    parser.add_argument("--delay", type=float, default=0.0,
+                        help="Seconds to pause after each pixel update (default: 0)")
+    args = parser.parse_args()
+
+    if args.delay < 0:
+        parser.error("--delay must be zero or greater")
+    if args.list_presets:
+        for name in PRESETS:
+            print(name)
+        return
+    if args.preset:
+        run_preset(args.preset, delay=args.delay)
+    elif args.file:
+        run_file(Path(args.file), delay=args.delay)
+    elif args.repl:
+        repl(delay=args.delay)
+    else:
+        choose_mode()
+
+
+if __name__ == "__main__":
+    main()
