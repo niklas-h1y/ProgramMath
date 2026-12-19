@@ -210,7 +210,7 @@ class ProgramMath:
                 if not choices: stack.pop(); continue
                 nx,ny=random.choice(choices); self.pixels[((y+ny)//2)*8+(x+nx)//2]=False
                 self.pixels[ny*8+nx]=False; visited.add((nx,ny)); stack.append((nx,ny))
-            self.pixels[1*8]=False; self.pixels[6*8+7]=False
+            self.pixels[1*8]=False; self.pixels[5*8+6]=False; self.pixels[5*8+7]=False
             if self.render_enabled: self.render()
 
         if self.render_enabled and command in ("f", "I", "H", "M", "T", "m"):
